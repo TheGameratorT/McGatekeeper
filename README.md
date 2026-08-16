@@ -208,7 +208,7 @@ McGatekeeper uses **Ed25519**, an elliptic-curve digital signature algorithm. It
 - Widely considered secure against all known classical attacks
 - Not vulnerable to weak random number generation during signing (unlike ECDSA)
 
-### What is actually proved at login
+### What is actually proved when a player joins
 
 The server issues a **nonce** (a random 32-byte challenge, used only once) together with a signature over that nonce made with the server's own private key. The client:
 

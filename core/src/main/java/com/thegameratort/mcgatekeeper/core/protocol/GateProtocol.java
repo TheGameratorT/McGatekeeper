@@ -10,10 +10,22 @@ import java.nio.ByteBuffer;
  * <p>The protocol rides on vanilla <b>cookies</b> rather than plugin messaging channels.
  * Cookies carry arbitrary bytes in the login and configuration phases, need no channel
  * registration or announcement handshake, and are only ever exchanged with a server that asks
- * for them — so nothing is disclosed to servers that do not use McGatekeeper.
+ * for them — so nothing is disclosed to servers that do not use McGatekeeper. Every exchange
+ * below happens in the configuration phase; see the class docs on the two session
+ * implementations for why nothing is sent during login.
+ *
+ * <p>Cookies are, unlike the custom payloads this protocol used to ride on, <b>persistent
+ * client state</b>: vanilla files them in a map that survives a server transfer. A client
+ * without the mod can therefore be handed a {@code mcgatekeeper:response} cookie by one server
+ * and will hand those bytes straight back to the next server that asks for it. That gains an
+ * attacker nothing only because the answer has to be a signature over a nonce this server drew
+ * at random moments earlier — so the nonce staying per-session and unpredictable is what makes
+ * pre-seeding pointless, and it must never become anything a caller can influence or reuse. A
+ * client that <i>does</i> have the mod never files these cookies at all: its handlers cancel
+ * before vanilla's map is touched.
  *
  * <pre>
- * mcgatekeeper:hello          (login, request S2C → reply C2S, 4 bytes)
+ * mcgatekeeper:hello          (configuration, request S2C → reply C2S, 4 bytes)
  *    4  protocol version (big-endian int)
  *       a reply of null/absent means the client does not have the mod at all
  *
