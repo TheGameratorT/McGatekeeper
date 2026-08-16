@@ -15,6 +15,21 @@ public record GateMessage(String key, String fallback) {
         "disconnect.mcgatekeeper.session_already_active",
         "An authenticated session for your account is already active");
 
+    /**
+     * The same refusal, plus the advice to wait and retry. Used only by Paper, and only at
+     * login: there the newcomer is turned away before it is ever offered a challenge, so it
+     * is also turned away when the session holding the slot is the player's own crashed one,
+     * still occupying it until the server's read timeout drops it. Telling them to wait is
+     * the whole difference between "reconnect in a moment" and "this mod is broken".
+     *
+     * <p>Fabric needs no equivalent: an authenticated newcomer takes over its own stale
+     * session immediately.
+     */
+    public static final GateMessage SESSION_ACTIVE_RETRY = new GateMessage(
+        "disconnect.mcgatekeeper.session_active_retry",
+        "An authenticated session for your account is already active.\n"
+            + "If that was you, it may still be closing — wait about 30 seconds and reconnect.");
+
     public static final GateMessage NEW_CONNECTION = new GateMessage(
         "disconnect.mcgatekeeper.new_connection",
         "Disconnected: new authenticated connection from your account");

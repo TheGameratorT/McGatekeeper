@@ -1,6 +1,7 @@
 {
   "connect.mcgatekeeper.awaiting_admin": "Warte auf Administratorgenehmigung... (%ss)",
   "disconnect.mcgatekeeper.session_already_active": "Eine authentifizierte Sitzung für dein Konto ist bereits aktiv",
+  "disconnect.mcgatekeeper.session_active_retry": "Eine authentifizierte Sitzung für dein Konto ist bereits aktiv.\nWenn du das warst, wird sie möglicherweise noch beendet — warte etwa 30 Sekunden und verbinde dich erneut.",
   "disconnect.mcgatekeeper.new_connection": "Getrennt: neue authentifizierte Verbindung von deinem Konto",
   "disconnect.mcgatekeeper.not_authorized": "Nicht autorisiert",
 

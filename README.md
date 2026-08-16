@@ -238,11 +238,24 @@ close it, by different means:
 
 - **Fabric** suppresses the login-time kick and decides once the handshake resolves. A
   connection that authenticates takes over the account and kicks the old session; one that
-  fails is refused and the old session is untouched.
-- **Paper** has no hook to suppress that kick, so it refuses the newcomer at login instead,
-  before the kick can happen. The established session always wins. The practical difference
-  is that after a hard network drop you may have to wait out the server's connection timeout
-  (about 30 seconds) before reconnecting, rather than taking over immediately.
+  fails is refused and the old session is untouched. This is the intended behaviour: it is
+  what vanilla does in online mode, and for the same reason — a duplicate login is nearly
+  always the player themselves reconnecting after a crash, and McGatekeeper's signature check
+  re-establishes the proof of identity that makes handing them the slot safe.
+- **Paper** cannot do this today, so it refuses the newcomer at login instead, before the kick
+  can happen. The established session always wins.
+
+  The limitation is in Paper's connection API rather than in this plugin. Authenticating
+  before the kick would mean running the handshake during the login phase, and Paper's
+  `PlayerLoginConnection` is read-only for cookies — there is no way to send the challenge.
+  The login event is also synchronous on the main server thread, so a plugin cannot wait
+  there for a reply without deadlocking the thread that would deliver it. Paper would need
+  to let a plugin defer the duplicate kick, as the Fabric mod does with a mixin.
+
+  In practice this means that after a hard network drop, you may have to wait out the
+  server's connection timeout (about 30 seconds) before reconnecting, rather than taking
+  over immediately. The kick message on Paper says so, since nothing at that point can tell
+  your own stale session apart from someone else's connection.
 
 ### Key storage
 

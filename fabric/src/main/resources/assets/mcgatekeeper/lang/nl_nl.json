@@ -1,6 +1,7 @@
 {
   "connect.mcgatekeeper.awaiting_admin": "Wachten op goedkeuring van de beheerder... (%ss)",
   "disconnect.mcgatekeeper.session_already_active": "Er is al een geverifieerde sessie actief voor je account",
+  "disconnect.mcgatekeeper.session_active_retry": "Er is al een geverifieerde sessie actief voor je account.\nAls jij dat was, wordt die mogelijk nog afgesloten — wacht ongeveer 30 seconden en maak opnieuw verbinding.",
   "disconnect.mcgatekeeper.new_connection": "Verbinding verbroken: nieuwe geverifieerde verbinding van je account",
   "disconnect.mcgatekeeper.not_authorized": "Niet geautoriseerd",
 

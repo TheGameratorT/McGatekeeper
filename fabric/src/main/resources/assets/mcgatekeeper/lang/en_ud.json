@@ -1,6 +1,7 @@
 {
   "connect.mcgatekeeper.awaiting_admin": "(ss%) ˙˙˙uoᴉʇɐzᴉɹoɥʇnɐ uᴉɯpɐ ɹoɟ ƃuᴉʇᴉɐM",
   "disconnect.mcgatekeeper.session_already_active": "ǝʌᴉʇɔɐ ʎpɐǝɹꞁɐ sᴉ ʇunoɔɔɐ ɹnoʎ ɹoɟ uoᴉssǝs pǝʇɐɔᴉʇuǝɥʇnɐ u∀",
+  "disconnect.mcgatekeeper.session_active_retry": "˙ʇɔǝuuoɔǝɹ puɐ spuoɔǝs 03 ʇnoqɐ ʇᴉɐʍ — ƃuᴉsoꞁɔ ǝq ꞁꞁᴉʇs ʎɐɯ ʇᴉ 'noʎ sɐʍ ʇɐɥʇ ɟI\n˙ǝʌᴉʇɔɐ ʎpɐǝɹꞁɐ sᴉ ʇunoɔɔɐ ɹnoʎ ɹoɟ uoᴉssǝs pǝʇɐɔᴉʇuǝɥʇnɐ u∀",
   "disconnect.mcgatekeeper.new_connection": "ʇunoɔɔɐ ɹnoʎ ɯoɹɟ uoᴉʇɔǝuuoɔ pǝʇɐɔᴉʇuǝɥʇnɐ ʍǝu :pǝʇɔǝuuoɔsᴉᗡ",
   "disconnect.mcgatekeeper.not_authorized": "pǝzᴉɹoɥʇnɐ ʇoN",
   "screen.mcgatekeeper.title": "ʇuǝɯǝƃɐuɐW ʎǝʞ - ɹǝdǝǝʞǝʇɐ⅁ɔW",

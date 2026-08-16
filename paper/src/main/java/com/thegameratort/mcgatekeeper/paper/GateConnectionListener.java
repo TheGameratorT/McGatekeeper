@@ -42,6 +42,12 @@ public final class GateConnectionListener implements Listener {
      * where UUIDs are just hashed usernames, that hands anyone who knows a name the power to
      * boot that player at will. Refusing the newcomer here happens earlier than the duplicate
      * kick, so the established session is never touched.
+     *
+     * <p>The cost is that a player whose client crashed is turned away from their own slot
+     * until the server's read timeout reaps the dead connection, and nothing here can tell
+     * that case from a genuine impostor — the newcomer is refused before it could prove
+     * anything either way. Hence {@link GateMessage#SESSION_ACTIVE_RETRY} rather than the
+     * bare refusal: waiting is the answer, and the player has no way to guess that.
      */
     @EventHandler(priority = EventPriority.NORMAL, ignoreCancelled = false)
     public void onValidateLogin(PlayerConnectionValidateLoginEvent event) {
@@ -52,7 +58,7 @@ public final class GateConnectionListener implements Listener {
         if (uuid == null) return;
 
         if (Bukkit.getPlayer(uuid) != null || PendingAuthManager.isInTransition(uuid)) {
-            event.kickMessage(component(GateMessage.SESSION_ALREADY_ACTIVE));
+            event.kickMessage(component(GateMessage.SESSION_ACTIVE_RETRY));
         }
     }
 

@@ -1,6 +1,7 @@
 {
   "connect.mcgatekeeper.awaiting_admin": "Waitin' fer th' cap'n's say-so... (%ss)",
   "disconnect.mcgatekeeper.session_already_active": "Arr, a plunderin' session fer yer account be already sailin'",
+  "disconnect.mcgatekeeper.session_active_retry": "Arr, a plunderin' session fer yer account be already sailin'.\nIf that were ye, she may yet be furlin' her sails — bide about 30 seconds 'n try again, matey.",
   "disconnect.mcgatekeeper.new_connection": "Walk th' plank: new plunderin' connection from yer account",
   "disconnect.mcgatekeeper.not_authorized": "Ye be not authorized, scallywag",
 

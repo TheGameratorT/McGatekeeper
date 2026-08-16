@@ -1,6 +1,7 @@
 {
   "connect.mcgatekeeper.awaiting_admin": "Ожидание разрешения администратора... (%sс)",
   "disconnect.mcgatekeeper.session_already_active": "Авторизованная сессия для вашего аккаунта уже активна",
+  "disconnect.mcgatekeeper.session_active_retry": "Авторизованная сессия для вашего аккаунта уже активна.\nЕсли это были вы, она может ещё закрываться — подождите около 30 секунд и переподключитесь.",
   "disconnect.mcgatekeeper.new_connection": "Отключено: новое авторизованное подключение с вашего аккаунта",
   "disconnect.mcgatekeeper.not_authorized": "Не авторизован",
 

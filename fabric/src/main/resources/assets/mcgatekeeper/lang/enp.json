@@ -1,6 +1,7 @@
 {
   "connect.mcgatekeeper.awaiting_admin": "Biding for the dright's leave... (%ss)",
   "disconnect.mcgatekeeper.session_already_active": "A sickered besitting for your reckoning is already working",
+  "disconnect.mcgatekeeper.session_active_retry": "A sickered besitting for your reckoning is already working.\nIf that was you, it may yet be shutting — bide about 30 seconds and fand again.",
   "disconnect.mcgatekeeper.new_connection": "Unbound: new sickered binding from your reckoning",
   "disconnect.mcgatekeeper.not_authorized": "Not leaved",
 

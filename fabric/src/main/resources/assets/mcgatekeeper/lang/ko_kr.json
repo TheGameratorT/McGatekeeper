@@ -1,6 +1,7 @@
 {
   "connect.mcgatekeeper.awaiting_admin": "관리자 승인 대기 중... (%s초)",
   "disconnect.mcgatekeeper.session_already_active": "이 계정의 인증된 세션이 이미 활성화되어 있습니다",
+  "disconnect.mcgatekeeper.session_active_retry": "이 계정의 인증된 세션이 이미 활성화되어 있습니다.\n본인이었다면 이전 세션이 아직 종료되는 중일 수 있습니다. 30초 정도 기다린 후 다시 접속해 주세요.",
   "disconnect.mcgatekeeper.new_connection": "연결 해제됨: 계정에서 새로운 인증된 연결이 시작되었습니다",
   "disconnect.mcgatekeeper.not_authorized": "승인되지 않음",
 

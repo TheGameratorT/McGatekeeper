@@ -1,6 +1,7 @@
 {
   "connect.mcgatekeeper.awaiting_admin": "Awaiting the admin's favour... (%ss)",
   "disconnect.mcgatekeeper.session_already_active": "A verify'd session for thy account doth already existeth",
+  "disconnect.mcgatekeeper.session_active_retry": "A verify'd session for thy account doth already existeth.\nIf 'twas thee, it may yet be closing — bide some thirty seconds, then pray you, return anon.",
   "disconnect.mcgatekeeper.new_connection": "Sever'd: a new verify'd connection hath been made from thy account",
   "disconnect.mcgatekeeper.not_authorized": "Thou art not authoris'd",
 

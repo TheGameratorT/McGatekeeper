@@ -1,6 +1,7 @@
 {
   "connect.mcgatekeeper.awaiting_admin": "管理者の承認を待っています... (%s秒)",
   "disconnect.mcgatekeeper.session_already_active": "このアカウントの認証済みセッションはすでにアクティブです",
+  "disconnect.mcgatekeeper.session_active_retry": "このアカウントの認証済みセッションはすでにアクティブです。\nもしそれがあなたなら、まだ切断処理中の可能性があります。30秒ほど待ってから再接続してください。",
   "disconnect.mcgatekeeper.new_connection": "切断されました：あなたのアカウントから新しい認証済み接続がありました",
   "disconnect.mcgatekeeper.not_authorized": "認証されていません",
 
