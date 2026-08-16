@@ -43,10 +43,20 @@ public abstract class ServerCommonNetworkHandlerMixin {
         FabricGateSession session = FabricGateSession.get(handler);
         if (session == null) return;
 
-        if (isHello) {
-            AuthService.handleClientVersion(session, packet.payload());
-        } else {
-            AuthService.handleResponse(new FabricGatePlatform(this.server), session, packet.payload());
-        }
+        // Cookie responses are handled on the network thread, and judging one reaches for
+        // state vanilla only ever touches on the server thread: the player list, when an
+        // authenticated newcomer kicks a duplicate, and the configuration task queue when the
+        // gate opens. Vanilla guards its own configuration packets the same way — see the
+        // forceMainThread calls in ServerConfigurationNetworkHandler#onReady and
+        // #onSelectKnownPacks. Refusing from here also closes the channel inline, which leaves
+        // ServerNetworkIo's unguarded handleDisconnection() to fire a second time and warn.
+        byte[] payload = packet.payload();
+        this.server.execute(() -> {
+            if (isHello) {
+                AuthService.handleClientVersion(session, payload);
+            } else {
+                AuthService.handleResponse(new FabricGatePlatform(this.server), session, payload);
+            }
+        });
     }
 }

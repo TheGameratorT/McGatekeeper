@@ -14,6 +14,7 @@ import net.minecraft.util.Identifier;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * A connection held in Fabric's configuration phase. Releasing it completes
@@ -26,6 +27,8 @@ public final class FabricGateSession implements GateSession {
     private final ServerConfigurationNetworkHandler handler;
     private final UUID uuid;
     private final String username;
+    /** Set by whichever of release/disconnect gets there first; a session resolves once. */
+    private final AtomicBoolean decided = new AtomicBoolean();
 
     private FabricGateSession(ServerConfigurationNetworkHandler handler, UUID uuid, String username) {
         this.handler = handler;
@@ -93,18 +96,31 @@ public final class FabricGateSession implements GateSession {
 
     @Override
     public void disconnect(GateMessage reason) {
-        // Leave the map entry in place: the configuration DISCONNECT callback still has to
-        // find this session to drop it out of PendingAuthManager.
-        handler.disconnect(text(reason));
+        disconnect(text(reason));
     }
 
     @Override
     public void disconnect(String reason) {
-        handler.disconnect(Text.literal(reason));
+        disconnect(Text.literal(reason));
+    }
+
+    private void disconnect(Text reason) {
+        // Vanilla's disconnect is not idempotent. The first call leaves the channel open long
+        // enough for its own `submitAndJoin(connection::handleDisconnection)` to no-op; by the
+        // second call netty has closed the channel, so that call performs the real
+        // disconnection handling — and ServerNetworkIo's own unguarded handleDisconnection()
+        // then finds it already done and warns "called twice". A refused connection reaches
+        // here twice easily: a client with no mod answers null to both the hello and the
+        // response cookie, and each answer is refused on its own merits.
+        if (!decided.compareAndSet(false, true)) return;
+        // Leave the map entry in place: the configuration DISCONNECT callback still has to
+        // find this session to drop it out of PendingAuthManager.
+        handler.disconnect(reason);
     }
 
     @Override
     public void release() {
+        if (!decided.compareAndSet(false, true)) return;
         SESSIONS.remove(handler);
         ((FabricServerConfigurationNetworkHandler) handler).completeTask(GateConfigurationTask.KEY);
     }
