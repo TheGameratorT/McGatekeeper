@@ -10,10 +10,8 @@ import org.bukkit.Bukkit;
 import org.bukkit.NamespacedKey;
 import org.bukkit.plugin.Plugin;
 
-import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
@@ -35,8 +33,6 @@ import java.util.concurrent.atomic.AtomicBoolean;
  */
 public final class PaperGateSession implements GateSession {
 
-    private static final Map<PlayerConfigurationConnection, PaperGateSession> SESSIONS = new ConcurrentHashMap<>();
-
     /** How often to re-check liveness while parked. */
     private static final long POLL_MILLIS = 200L;
 
@@ -49,23 +45,11 @@ public final class PaperGateSession implements GateSession {
     private final CompletableFuture<Boolean> gate = new CompletableFuture<>();
     private final AtomicBoolean decided = new AtomicBoolean();
 
-    private PaperGateSession(Plugin plugin, PlayerConfigurationConnection connection, UUID uuid, String username) {
+    public PaperGateSession(Plugin plugin, PlayerConfigurationConnection connection, UUID uuid, String username) {
         this.plugin = plugin;
         this.connection = connection;
         this.uuid = uuid;
         this.username = username;
-    }
-
-    public static PaperGateSession create(Plugin plugin, PlayerConfigurationConnection connection,
-                                          UUID uuid, String username) {
-        PaperGateSession session = new PaperGateSession(plugin, connection, uuid, username);
-        SESSIONS.put(connection, session);
-        return session;
-    }
-
-    /** The live session for a connection, or null once it has been resolved. */
-    public static PaperGateSession get(PlayerConfigurationConnection connection) {
-        return SESSIONS.get(connection);
     }
 
     @Override
@@ -151,10 +135,6 @@ public final class PaperGateSession implements GateSession {
         if (decided.compareAndSet(false, true)) gate.complete(false);
     }
 
-    public boolean isDecided() {
-        return decided.get();
-    }
-
     /**
      * Blocks the configuration thread — and with it the player — until this session is
      * resolved, the client vanishes, or {@code timeoutMillis} elapses.
@@ -185,8 +165,6 @@ public final class PaperGateSession implements GateSession {
             disconnect(GateMessage.NOT_AUTHORIZED);
             if (e instanceof InterruptedException) Thread.currentThread().interrupt();
             return false;
-        } finally {
-            SESSIONS.remove(connection, this);
         }
     }
 

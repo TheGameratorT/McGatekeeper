@@ -27,15 +27,26 @@ public final class McGatekeeperPlugin extends JavaPlugin {
             return;
         }
 
-        // The handshake rides on vanilla cookies, so there are no plugin channels to register.
-        getServer().getPluginManager().registerEvents(new GateConnectionListener(this), this);
+        try {
+            // The handshake rides on vanilla cookies, so there are no plugin channels to register.
+            getServer().getPluginManager().registerEvents(new GateConnectionListener(this), this);
 
-        getLifecycleManager().registerEventHandler(LifecycleEvents.COMMANDS,
-            event -> PaperGateCommand.register(event.registrar()));
+            getLifecycleManager().registerEventHandler(LifecycleEvents.COMMANDS,
+                event -> PaperGateCommand.register(event.registrar()));
 
-        // Kick connections whose challenge went unanswered, and reap sessions whose
-        // connection died while parked.
-        getServer().getScheduler().runTaskTimer(this, PendingAuthManager::tick, 1L, 1L);
+            // Kick connections whose challenge went unanswered, and reap sessions whose
+            // connection died while parked.
+            getServer().getScheduler().runTaskTimer(this, PendingAuthManager::tick, 1L, 1L);
+        } catch (Throwable t) {
+            // The same rule as the signing key. A gate that failed to wire itself up must not
+            // end as a merely disabled plugin: on the server this is meant for, that is an
+            // offline-mode world admitting anyone who knows a username. `api-version` keeps
+            // this jar off servers whose API is too old for the connection events, so reaching
+            // here means something else broke — either way, refuse to run.
+            getSLF4JLogger().error("Failed to install the gate — shutting down.", t);
+            Bukkit.shutdown();
+            return;
+        }
 
         if (Bukkit.getOnlineMode()) {
             getSLF4JLogger().warn("Server is in online mode; McGatekeeper adds a second gate on top of Mojang authentication.");

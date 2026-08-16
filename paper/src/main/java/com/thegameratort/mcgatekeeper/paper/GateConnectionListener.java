@@ -80,7 +80,7 @@ public final class GateConnectionListener implements Listener {
                 return;
             }
 
-            session = PaperGateSession.create(plugin, connection, uuid, username);
+            session = new PaperGateSession(plugin, connection, uuid, username);
             AuthService.sendChallenge(session);
 
             long timeoutMillis = GateConfig.INSTANCE.authTimeoutSeconds * 1000L + AWAIT_GRACE_MILLIS;
