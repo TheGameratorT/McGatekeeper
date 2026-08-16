@@ -119,6 +119,10 @@ public final class PaperGateSession implements GateSession {
         try {
             // Kick before waking the parked handler, so the connection is already closed by
             // the time the configuration task finishes and tries to move the player onward.
+            //
+            // This runs once per session, but Paper logs "lost connection" twice for any
+            // configuration-phase kick — an upstream quirk, already chased down; see the note
+            // in CLAUDE.md before investigating a duplicate line in the console.
             connection.disconnect(reason);
         } finally {
             gate.complete(false);

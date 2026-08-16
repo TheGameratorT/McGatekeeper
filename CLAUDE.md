@@ -119,6 +119,29 @@ newcomer *earlier* than the kick would happen: the established session always wi
 close the same denial-of-service hole; only the tie-break differs, and the difference is
 documented in README.md.
 
+**Paper logs every configuration-phase kick twice. This is upstream, not ours — do not
+re-investigate.** A refused connection produces two
+`Name (uuid) lost connection: <reason>` lines from
+`ServerConfigurationPacketListenerImpl#onDisconnect`. Established by elimination on Paper
+1.21.11:
+
+- One `AsyncPlayerConnectionConfigureEvent`, one refusal, one `connection.disconnect()`
+  (`PaperGateSession` resolves once, guarded by `decided`), and one
+  `PlayerConnectionCloseEvent` — which fires *inside* `Connection#handleDisconnection` right
+  after `onDisconnect`, so that method ran once while `onDisconnect` ran twice.
+- Reproduced with every variable of ours removed: a listener whose whole body is
+  `event.getConnection().disconnect(Component.text("test"))` — no cookies, no parked thread,
+  no main-thread hop — still logs twice, the second line reading `Disconnected`, which is
+  `multiplayer.disconnect.generic`, the fallback used when the connection carries no
+  disconnection details.
+- Not reproducible through the login phase: the whitelist check kicks there and logs once, in
+  `ServerLoginPacketListenerImpl`'s `Name (address)` format. Only the configuration listener's
+  `Name (uuid)` format doubles up.
+
+Cosmetic: the player is kicked once, sees the right message once, and no cleanup runs twice.
+Note that Paper comments out vanilla's `handleDisconnection() called twice` warning as a
+"useless message", which is why the same class of bug is loud on Fabric and silent here.
+
 ### In-transition state
 
 `PendingAuthManager.inTransition` maps UUIDs that have been authenticated but have not yet appeared in the player list to the session carrying out the handoff. It closes a race between authentication and play-state entry, and it is shared by both platforms:
