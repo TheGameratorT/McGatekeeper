@@ -2,9 +2,11 @@
 
 <img src="icon-512.jpg" alt="McGatekeeper icon" width="128" align="right" />
 
-A Fabric mod for Minecraft that replaces username/password login with **cryptographic key authentication**. Instead of a shared password, every player holds a unique digital key that the server recognises. No password can be guessed or stolen — only players with the right key can connect.
+A Minecraft authentication system that replaces username/password login with **cryptographic key authentication**. Instead of a shared password, every player holds a unique digital key that the server recognises. No password can be guessed or stolen — only players with the right key can connect.
 
 Designed for offline-mode servers where the operator personally knows every player.
+
+Runs on **Fabric** and on **Paper**. Both server implementations speak the same protocol, so the same Fabric client mod works with either — and a player's keys carry over if you migrate a server between them.
 
 ---
 
@@ -28,20 +30,37 @@ No passwords. No shared secrets. Nothing to forget or leak.
 
 ## Requirements
 
-- **Minecraft** with the [Fabric](https://fabricmc.net/) mod loader
-- **Fabric API** (required dependency)
-- Both the **server** and **every client** must have the mod installed
+**Server** — either one:
+
+- [Fabric](https://fabricmc.net/) with [Fabric API](https://modrinth.com/mod/fabric-api), or
+- [Paper](https://papermc.io/) 1.21.6 or newer
+
+**Client** — always Fabric:
+
+- [Fabric](https://fabricmc.net/) with [Fabric API](https://modrinth.com/mod/fabric-api) and the McGatekeeper mod
+
+Every client must have the mod, whichever server platform you run. Client and server speak a
+versioned protocol and must be updated together — a client on an older version is turned away
+with a message telling the player which version to install.
 
 ---
 
 ## Installation
 
-### Server
+### Server (Fabric)
 
 1. Install [Fabric](https://fabricmc.net/use/server/) and [Fabric API](https://modrinth.com/mod/fabric-api) on your server.
 2. Drop `gatekeeper-<version>.jar` into the server's `mods/` folder.
 3. Set `online-mode=false` in `server.properties`. McGatekeeper replaces Mojang's online-mode authentication with its own.
 4. Start the server. A `config/mcgatekeeper/` directory is created automatically with default settings.
+
+### Server (Paper)
+
+1. Drop `gatekeeper-paper-<version>.jar` into the server's `plugins/` folder.
+2. Set `online-mode=false` in `server.properties`. McGatekeeper replaces Mojang's online-mode authentication with its own.
+3. Start the server. A `plugins/McGatekeeper/` directory is created automatically with default settings.
+
+Paper builds for 1.21.6 and newer are supported — that is where Paper gained the connection API that lets a plugin hold a player in the configuration phase. Spigot and CraftBukkit cannot do this and are not supported. Folia is not supported either.
 
 > **Important:** With `online-mode=false` and no McGatekeeper, anyone who knows a player's username can impersonate them. McGatekeeper eliminates that risk — but it means **you must approve every new player** before they can join.
 
@@ -50,6 +69,8 @@ No passwords. No shared secrets. Nothing to forget or leak.
 1. Install [Fabric](https://fabricmc.net/use/installer/) and [Fabric API](https://modrinth.com/mod/fabric-api) on your Minecraft instance.
 2. Drop `gatekeeper-<version>.jar` into your `mods/` folder.
 3. That's it. Keys are generated and managed automatically.
+
+The client mod is the same regardless of which server platform you connect to.
 
 You can view and manage your stored keys from the Mods screen (via Mod Menu) → McGatekeeper → Manage Keys. Each entry shows the server address the key was last used with, alongside short fingerprints for the server and client keys. You can delete individual keys or export/import the full set.
 
@@ -61,7 +82,7 @@ The first time a player connects to a McGatekeeper server:
 
 1. The game generates a unique key pair for that server behind the scenes.
 2. The connection screen shows a message saying the server is waiting for admin approval.
-3. An operator with permission level 3 or higher runs:
+3. An operator runs:
 
 ```
 /gate allow <username> <label>
@@ -73,7 +94,10 @@ Where `<label>` is a short name you choose for the key (e.g. `home-pc`, `laptop`
 
 ## Admin commands
 
-All commands require operator level 3 (`ops.json` entry with `"level": 3` or higher).
+The commands are identical on both platforms.
+
+- **Fabric:** operator level 3 (`ops.json` entry with `"level": 3` or higher).
+- **Paper:** the `mcgatekeeper.admin` permission, granted to operators by default.
 
 ### `/gate allow <player> <label>`
 
@@ -97,7 +121,8 @@ Shows all registered keys for a player, along with a short fingerprint for each 
 
 ## Configuration
 
-The config file is created automatically at `config/mcgatekeeper/config.json`:
+The config file is created automatically at `config/mcgatekeeper/config.json` (Fabric) or
+`plugins/McGatekeeper/config.json` (Paper):
 
 ```json
 {
@@ -109,17 +134,21 @@ The config file is created automatically at `config/mcgatekeeper/config.json`:
 | Option | Default | Description |
 |---|---|---|
 | `authTimeoutSeconds` | `30` | How long (in seconds) a connecting player has to complete authentication before being disconnected. Increase this if players have very slow connections. |
-| `replaceOfflineModeWarning` | `true` | Suppresses Minecraft's four console warnings about running in offline mode and replaces them with a single info line confirming McGatekeeper is active. |
+| `replaceOfflineModeWarning` | `true` | Suppresses Minecraft's four console warnings about running in offline mode and replaces them with a single info line confirming McGatekeeper is active. **Fabric only** — Paper prints its offline-mode warning before plugins load, so the plugin cannot suppress it and ignores this option. |
 
 ---
 
 ## Files created
 
-| Path | What it stores |
+On the server, everything lives in one directory: `config/mcgatekeeper/` on Fabric,
+`plugins/McGatekeeper/` on Paper. The file names and formats are identical, so you can copy
+the directory across when moving between platforms.
+
+| File | What it stores |
 |---|---|
-| `config/mcgatekeeper/config.json` | Server configuration (see above) |
-| `config/mcgatekeeper/server.key` | The server's own key pair, generated once. **Back this up.** If lost, all client keys become invalid and every player must be re-approved. |
-| `config/mcgatekeeper/players.json` | Approved player keys, indexed by UUID |
+| `config.json` | Server configuration (see above) |
+| `server.key` | The server's own key pair, generated once. **Back this up.** If lost, all client keys become invalid and every player must be re-approved. |
+| `players.json` | Approved player keys, indexed by UUID |
 | *(client)* see below | Per-server key pairs and last known server address, stored on each player's computer |
 
 Client keys are stored **outside** the Minecraft instance directory so they are never accidentally shared when exporting or copying a modpack. The location depends on your operating system:
@@ -137,13 +166,26 @@ Client keys are stored **outside** the Minecraft instance directory so they are 
 ## Frequently asked questions
 
 **Can a player connect without the mod?**
-No. Clients without the mod are disconnected immediately with a message telling them to install it.
+No. The server asks every connection which version of the mod it speaks at the same moment it issues the challenge, and anything that cannot answer is disconnected with a message telling it which version to install. A player running an outdated mod is told to update instead.
+
+**Does the mod announce itself to other servers I play on?**
+No. The handshake rides on Minecraft's own cookie mechanism, and the client only ever replies to a server that asks for a McGatekeeper cookie. Servers that do not use McGatekeeper learn nothing about it.
 
 **What if a player gets a new computer?**
 Their new device generates a new key. On first connection it will be held for admin approval, just like the first time. You can approve the new key with `/gate allow` — their old keys (from other devices) remain valid.
 
 **Can I revoke a specific device?**
 Yes. Use `/gate list <player>` to see the labels and fingerprints of each registered key, then `/gate reset <player> <label>` to remove just that one.
+
+**Which server platforms are supported?**
+Fabric and Paper 1.21.6+. Both hold the player in Minecraft's configuration phase, which is
+what makes the whole design work; Spigot and CraftBukkit expose no way to do that. Forge and
+NeoForge are not supported.
+
+**Can I move a server from Fabric to Paper, or back?**
+Yes. Copy `server.key` and `players.json` into the other platform's data directory. Because
+the server keeps its identity, players' existing keys keep working and nobody has to be
+re-approved.
 
 **Does this work with proxies (BungeeCord / Velocity)?**
 Only on the backend servers where McGatekeeper is installed. Proxy-level setups vary — test carefully.
@@ -188,6 +230,19 @@ Authentication occurs entirely during Minecraft's **configuration phase**, befor
 - If the player disconnects during authentication, the pending state is cleaned up immediately.
 - If authentication takes longer than `authTimeoutSeconds`, the connection is closed.
 - If a second connection from the same account arrives while one is already authenticated or transitioning to the play state, the new connection is rejected.
+
+Vanilla Minecraft kicks an in-play player the moment a second connection claims their UUID,
+and it does so at login — before anyone has proved anything. On an offline-mode server that
+would let anyone who knows a username boot that player at will, so both implementations
+close it, by different means:
+
+- **Fabric** suppresses the login-time kick and decides once the handshake resolves. A
+  connection that authenticates takes over the account and kicks the old session; one that
+  fails is refused and the old session is untouched.
+- **Paper** has no hook to suppress that kick, so it refuses the newcomer at login instead,
+  before the kick can happen. The established session always wins. The practical difference
+  is that after a hard network drop you may have to wait out the server's connection timeout
+  (about 30 seconds) before reconnecting, rather than taking over immediately.
 
 ### Key storage
 

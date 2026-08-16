@@ -1,0 +1,16 @@
+// Platform-independent half of McGatekeeper: crypto, key storage, config, the
+// authentication state machine and the wire protocol. Plain Java — no Minecraft,
+// no Fabric, no Bukkit.
+//
+// Gson and SLF4J are provided at runtime by both platforms, so they are compile-only
+// here and the embedded copy of these classes stays dependency-free.
+
+dependencies {
+    compileOnly "com.google.code.gson:gson:${project.gson_version}"
+    compileOnly "org.slf4j:slf4j-api:${project.slf4j_version}"
+    compileOnly "org.jetbrains:annotations:${project.jetbrains_annotations_version}"
+}
+
+repositories {
+    mavenCentral()
+}

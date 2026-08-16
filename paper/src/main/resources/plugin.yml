@@ -1,0 +1,16 @@
+name: McGatekeeper
+version: '${version}'
+main: com.thegameratort.mcgatekeeper.paper.McGatekeeperPlugin
+api-version: '1.21'
+authors: [TheGameratorT]
+description: >-
+  Replaces username/password login with cryptographic key authentication. Every player holds
+  a unique digital key the server recognises — no password to guess or steal.
+website: https://modrinth.com/mod/mcgatekeeper
+# Uses Bukkit's global scheduler for the pending-auth tick, which Folia does not provide.
+folia-supported: false
+
+permissions:
+  mcgatekeeper.admin:
+    description: Allows managing player keys with /gate
+    default: op

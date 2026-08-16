@@ -4,7 +4,7 @@ Run from the repo root: python3 tools/generate_en_ud.py"""
 
 import json
 
-LANG_DIR = "src/main/resources/assets/mcgatekeeper/lang"
+LANG_DIR = "fabric/src/main/resources/assets/mcgatekeeper/lang"
 IN_FILE  = f"{LANG_DIR}/en_us.json"
 OUT_FILE = f"{LANG_DIR}/en_ud.json"
 

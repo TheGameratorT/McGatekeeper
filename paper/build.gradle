@@ -1,0 +1,41 @@
+// The Paper plugin. Speaks the exact same wire protocol as the Fabric server mod, so the
+// same client mod authenticates against either one.
+//
+// Paper-only by necessity: holding a player in the configuration phase and exchanging
+// plugin messages with them there needs `AsyncPlayerConnectionConfigureEvent` and the
+// `io.papermc.paper.connection` API. Spigot has no equivalent.
+
+base {
+    archivesName = "${project.archives_base_name}-paper"
+}
+
+repositories {
+    mavenCentral()
+    maven {
+        name = "PaperMC"
+        url = "https://repo.papermc.io/repository/maven-public/"
+    }
+}
+
+dependencies {
+    compileOnly "io.papermc.paper:paper-api:${project.paper_api_version}"
+
+    // Shared, platform-independent code, embedded into the plugin jar below.
+    implementation project(':core')
+}
+
+processResources {
+    inputs.property "version", project.version
+    filteringCharset "UTF-8"
+
+    filesMatching("plugin.yml") {
+        expand "version": project.version
+    }
+}
+
+jar {
+    from project(':core').sourceSets.main.output
+    from("${rootDir}/LICENSE") {
+        rename { "${it}_${project.archives_base_name}" }
+    }
+}

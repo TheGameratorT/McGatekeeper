@@ -1,6 +1,6 @@
 ---
 name: add-lang
-description: Add or update a fun Minecraft language variant translation file for a mod — specifically Pirate (en_pt), Shakespearean (enws), or Anglish (enp). Use this skill whenever the user asks to add, update, write, or fix a translation for one of these three language variants in a Minecraft mod project, or when they mention language files under src/main/resources/assets/.../lang/. The skill handles looking up Minecraft's own vanilla translations for style reference, consulting the Anglish wordbook for gaps, and writing idiomatic translations that match Minecraft's own tone.
+description: Add or update a fun Minecraft language variant translation file for a mod — specifically Pirate (en_pt), Shakespearean (enws), or Anglish (enp). Use this skill whenever the user asks to add, update, write, or fix a translation for one of these three language variants in a Minecraft mod project, or when they mention language files under .../resources/assets/.../lang/. The skill handles looking up Minecraft's own vanilla translations for style reference, consulting the Anglish wordbook for gaps, and writing idiomatic translations that match Minecraft's own tone.
 ---
 
 # add-lang: Minecraft Fun Language Variants
@@ -9,8 +9,10 @@ Adds or updates translation files for Pirate (`en_pt`), Shakespearean (`enws`), 
 
 Lang files live at:
 ```
-src/main/resources/assets/<modid>/lang/
+fabric/src/main/resources/assets/<modid>/lang/
 ```
+(In a single-module mod this is just `src/main/resources/...`; locate it with
+`find . -path '*/assets/*/lang' -type d` if unsure.)
 
 ---
 
@@ -19,13 +21,13 @@ src/main/resources/assets/<modid>/lang/
 Read the mod's `en_us.json` to get all translation keys:
 
 ```bash
-cat src/main/resources/assets/*/lang/en_us.json
+cat fabric/src/main/resources/assets/*/lang/en_us.json
 ```
 
 Also check if a target lang file already exists:
 
 ```bash
-ls src/main/resources/assets/*/lang/
+ls fabric/src/main/resources/assets/*/lang/
 ```
 
 ---
@@ -99,7 +101,7 @@ Common substitutions:
 Edit (or create) the target `.json` file:
 
 ```
-src/main/resources/assets/<modid>/lang/<lang_code>.json
+fabric/src/main/resources/assets/<modid>/lang/<lang_code>.json
 ```
 
 - Mirror **every key** from `en_us.json` — don't skip any
@@ -115,5 +117,5 @@ src/main/resources/assets/<modid>/lang/<lang_code>.json
 - [ ] JSON is valid (run `python3 -m json.tool <file>` to verify)
 
 ```bash
-python3 -m json.tool src/main/resources/assets/*/lang/en_pt.json > /dev/null && echo "Valid JSON" || echo "INVALID JSON"
+python3 -m json.tool fabric/src/main/resources/assets/*/lang/en_pt.json > /dev/null && echo "Valid JSON" || echo "INVALID JSON"
 ```

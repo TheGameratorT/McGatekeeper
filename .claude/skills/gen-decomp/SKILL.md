@@ -13,7 +13,7 @@ Generates the `game_decomp/` directory containing Yarn-named, human-readable Min
 ### 1. Run `genSources`
 
 ```sh
-JAVA_HOME=/usr/lib/jvm/java-21-openjdk ./gradlew genSources
+JAVA_HOME=/usr/lib/jvm/java-21-openjdk ./gradlew :fabric:genSources
 ```
 
 This invokes Vineflower to decompile the full game. **Takes a few minutes on first run.** Subsequent runs are faster due to caching.
@@ -26,7 +26,7 @@ COMMON_SRC=$(find .gradle/loom-cache/minecraftMaven/net/minecraft -name "minecra
 CLIENT_SRC=$(find .gradle/loom-cache/minecraftMaven/net/minecraft -name "minecraft-clientOnly-*-sources.jar" | head -1)
 ```
 
-The `find` commands handle the project-specific content hash in the JAR filenames automatically.
+The `find` commands handle the project-specific content hash in the JAR filenames automatically. Loom's cache lives under the **root** project's `.gradle/`, even though the task belongs to `:fabric`.
 
 ### 3. Extract sources into `game_decomp/`
 
@@ -48,7 +48,7 @@ All classes use **Yarn human-readable names** (not obfuscated intermediary names
 ## Full script (copy-paste)
 
 ```sh
-JAVA_HOME=/usr/lib/jvm/java-21-openjdk ./gradlew genSources
+JAVA_HOME=/usr/lib/jvm/java-21-openjdk ./gradlew :fabric:genSources
 
 ROOT=$(pwd)
 COMMON_SRC=$(find .gradle/loom-cache/minecraftMaven/net/minecraft -name "minecraft-common-*-sources.jar" | head -1)
