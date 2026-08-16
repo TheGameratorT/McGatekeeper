@@ -47,7 +47,14 @@ public final class AuthService {
      */
     public static void handleClientVersion(GateSession session, byte[] helloPayload) {
         String refusal = checkClient(session.username(), helloPayload);
-        if (refusal != null) session.disconnect(refusal);
+        if (refusal == null) return;
+        // Drop the entry before kicking: the response cookie was requested in the same breath
+        // as the challenge, so a client that cannot speak the protocol has a second empty
+        // answer already on its way. There is nothing left to judge on this connection, and
+        // without this the answer is reported as a malformed response to an operator who has
+        // just been told the real reason.
+        PendingAuthManager.remove(session);
+        session.disconnect(refusal);
     }
 
     /**
@@ -80,6 +87,10 @@ public final class AuthService {
      * their cookie bytes straight to this, so a malformed answer is treated identically.
      */
     public static void handleResponse(GatePlatform platform, GateSession session, byte[] rawResponse) {
+        // An answer for a session that is no longer held is not an error to report: it has
+        // already been decided, by an earlier refusal or by the timeout sweep.
+        if (PendingAuthManager.get(session) == null) return;
+
         GateProtocol.Response response = GateProtocol.decodeResponse(rawResponse);
         if (response == null) {
             GateCore.LOGGER.warn("[McGatekeeper] Malformed response from {} ({} bytes); refusing.",
@@ -120,7 +131,7 @@ public final class AuthService {
             // `pending` (in complete) and the player actually reaching the play state, and a
             // sibling unknown-key response arriving in that window must not be parked on the
             // waiting screen. Cleared once the player joins.
-            PendingAuthManager.markInTransition(uuid);
+            PendingAuthManager.markInTransition(session);
             // Authorized takeover: kick any other pending session for this UUID
             // (including a session currently awaiting admin approval — they're already trusted)
             // and any in-play duplicate session.

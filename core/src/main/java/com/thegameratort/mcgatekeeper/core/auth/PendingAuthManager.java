@@ -10,7 +10,6 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
-import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
@@ -42,11 +41,23 @@ public class PendingAuthManager {
 
     private static final ConcurrentMap<GateSession, Entry> pending = new ConcurrentHashMap<>();
     /**
-     * UUIDs that have authenticated but haven't yet entered the play state.
-     * Closes the race where a sibling unknown-key response arrives between
-     * {@link #complete} and the platform's join callback.
+     * UUIDs that have authenticated but haven't yet appeared in the player list, mapped to the
+     * session carrying out the handoff. Closes the race where a sibling unknown-key response
+     * arrives between {@link #complete} and the platform's join callback.
+     *
+     * <p>The session is kept rather than a timestamp because the handoff has no time bound:
+     * releasing a player only starts the rest of the configuration phase, and vanilla still
+     * has to sync registries, possibly ship a resource pack the client downloads, and wait for
+     * the client's ready packet before the join callback fires. On a server with a large pack
+     * that is minutes, so any timer short enough to be useful would expire marks that are
+     * still doing their job. What does bound it is the socket: a connection that dies mid
+     * handoff will never produce a join callback, and {@link #isInTransition} treats that as
+     * the mark being over. Without it the mark would outlive the connection with nothing left
+     * to clear it — and a stale mark is not inert, it blocks the awaiting-admin screen for
+     * that UUID on both platforms and makes Paper's {@code onValidateLogin} refuse every later
+     * login for the account until the server restarts.
      */
-    private static final Set<UUID> inTransition = ConcurrentHashMap.newKeySet();
+    private static final ConcurrentMap<UUID, GateSession> inTransition = new ConcurrentHashMap<>();
     private static final SecureRandom RNG = new SecureRandom();
     private static final Object LOCK = new Object();
 
@@ -73,7 +84,7 @@ public class PendingAuthManager {
         synchronized (LOCK) {
             Entry self = pending.get(session);
             if (self == null || self.pendingPublicKey != null) return false;
-            if (inTransition.contains(self.uuid)) return false;
+            if (isInTransition(self.uuid)) return false;
             for (Entry other : pending.values()) {
                 if (other != self && other.uuid.equals(self.uuid)) {
                     return false;
@@ -84,18 +95,28 @@ public class PendingAuthManager {
         }
     }
 
-    /** Mark a UUID as authenticated and transitioning to play; cleared once it joins. */
-    public static void markInTransition(UUID uuid) {
-        inTransition.add(uuid);
+    /** Mark a session's UUID as authenticated and transitioning to play; cleared once it joins. */
+    public static void markInTransition(GateSession session) {
+        inTransition.put(session.uuid(), session);
     }
 
     public static void clearInTransition(UUID uuid) {
         inTransition.remove(uuid);
     }
 
-    /** Whether this UUID has authenticated and is on its way into the play state. */
+    /**
+     * Whether this UUID has authenticated and is on its way into the play state. A mark whose
+     * connection has closed belongs to a player who will never arrive, and is dropped here
+     * rather than waiting for the next {@link #tick()}.
+     */
     public static boolean isInTransition(UUID uuid) {
-        return inTransition.contains(uuid);
+        GateSession session = inTransition.get(uuid);
+        if (session == null) return false;
+        if (!session.isConnected()) {
+            inTransition.remove(uuid, session);
+            return false;
+        }
+        return true;
     }
 
     /** Completes auth for this session: transitions it from configuration phase into play. */
@@ -138,12 +159,14 @@ public class PendingAuthManager {
     }
 
     /**
-     * Called each server tick to drop entries whose challenge has timed out, and to reap
-     * sessions whose connection died without the platform telling us about it.
+     * Called each server tick to drop entries whose challenge has timed out, to reap sessions
+     * whose connection died without the platform telling us about it, and to forget
+     * in-transition marks left behind by a player who never reached the play state.
      */
     public static void tick() {
         long now = System.currentTimeMillis();
         long timeoutMs = GateConfig.INSTANCE.authTimeoutSeconds * 1000L;
+        inTransition.values().removeIf(session -> !session.isConnected());
         for (Entry e : new ArrayList<>(pending.values())) {
             if (!e.session.isConnected()) {
                 pending.remove(e.session, e);

@@ -52,6 +52,10 @@ public final class GateAdmin {
         GateCore.KEY_STORE.addKey(entry.uuid, entry.username, label, entry.pendingPublicKey);
         GateCore.KEY_STORE.save();
 
+        // Same handoff as an authenticated response, so the same lock: once the entry leaves
+        // `pending` the UUID looks free until the player reaches play, and a sibling arriving
+        // in that window must not be parked on the waiting screen behind them.
+        PendingAuthManager.markInTransition(entry.session);
         PendingAuthManager.complete(entry.session);
         return Response.changed("Registered key [" + label + "] for " + entry.username + " and released.");
     }
