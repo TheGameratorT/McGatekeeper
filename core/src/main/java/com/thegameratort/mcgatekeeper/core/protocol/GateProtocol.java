@@ -52,10 +52,10 @@ public final class GateProtocol {
      * mod version that speaks this protocol, and the two are bumped together — it is what the
      * refusal messages tell the player to install, so it must never be left stale.
      */
-    public static final int PROTOCOL_VERSION = 1;
+    public static final int PROTOCOL_VERSION = 2;
 
     /** The mod version that speaks {@link #PROTOCOL_VERSION}, as shown to players. */
-    public static final String MIN_CLIENT_VERSION = "1.0";
+    public static final String MIN_CLIENT_VERSION = "1.1";
 
     public static final String HELLO_PATH = "hello";
     public static final String CHALLENGE_PATH = "challenge";
