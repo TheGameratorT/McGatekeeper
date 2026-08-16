@@ -54,6 +54,16 @@ the two server-to-client payloads, can be disconnected, and can be released into
 any in-play duplicate). `AuthService` and `PendingAuthManager` drive everything else, so the
 state machine below is literally the same code on both platforms.
 
+**A session resolves exactly once.** Both implementations guard `release` and `disconnect`
+with an `AtomicBoolean`, because vanilla's disconnect is not idempotent: the first call leaves
+the channel open long enough for its own `submitAndJoin(connection::handleDisconnection)` to
+no-op, and a second call — after netty has closed the channel — performs the real
+disconnection handling, leaving `ServerNetworkIo`'s unguarded call to warn
+`handleDisconnection() called twice`. A refused connection reaches disconnect twice easily: a
+client with no mod answers `null` to both the hello and the response cookie, since they go out
+in the same flush. `AuthService` drops the pending entry on the first refusal so the second
+answer is ignored rather than reported as a malformed response.
+
 Sessions are used as map keys and must keep identity semantics — no `equals`/`hashCode`
 overrides, one instance per connection.
 
@@ -111,12 +121,13 @@ documented in README.md.
 
 ### In-transition state
 
-`PendingAuthManager.inTransition` is a `ConcurrentHashMap`-backed set of UUIDs that have been authenticated but have not yet appeared in the player list. It closes a race between authentication and play-state entry, and it is shared by both platforms:
+`PendingAuthManager.inTransition` maps UUIDs that have been authenticated but have not yet appeared in the player list to the session carrying out the handoff. It closes a race between authentication and play-state entry, and it is shared by both platforms:
 
-- `markInTransition(uuid)` is called **before** `complete(session)` removes the entry from `pending` and releases the session.
+- `markInTransition(uuid)` is called **before** `complete(session)` removes the entry from `pending` and releases the session — on the authenticated path in `AuthService.handleResponse` and equally on the admin path in `GateAdmin.allow`, which is the same handoff.
 - Between `pending.remove` and the platform's join callback, `GatePlatform.isPlayerInPlay` returns false for the transitioning UUID. Without `inTransition`, a concurrent sibling connection arriving in this window would see no conflicting `pending` entry and no in-play player, and `tryAwaitAdmin` would incorrectly park it on the awaiting-admin screen — even though the authorised user is about to occupy that UUID slot.
-- `tryAwaitAdmin` checks `inTransition.contains(uuid)` and rejects the sibling outright if the UUID is transitioning.
+- `tryAwaitAdmin` calls `isInTransition(uuid)` and rejects the sibling outright if the UUID is transitioning.
 - `clearInTransition(uuid)` is called on join — `ServerPlayConnectionEvents.JOIN` on Fabric, `PlayerJoinEvent` on Paper — once the player is safely in the player list and the normal in-play check takes over. Paper additionally consults `isInTransition` at login validation.
+- **A mark must never outlive its handoff.** Join is the only thing that clears one, so a player who drops between release and play-state entry would otherwise leave a mark with nothing left to remove it — and a stale mark blocks the awaiting-admin screen for that UUID on both platforms, while on Paper `onValidateLogin` refuses every later login for the account until a restart. The mark therefore holds the `GateSession`, and both `isInTransition` (on read) and `tick()` drop one whose connection has closed. It deliberately is **not** a timer: releasing a player only starts the rest of the configuration phase — `ServerConfigurationNetworkHandler.endConfiguration` still has to sync registries, ship any resource pack, and wait for the client's `ReadyC2SPacket` — so the gap before join can legitimately run to minutes on a pack-heavy server, and any timer short enough to be useful would expire live marks.
 
 ### Why configuration phase instead of packet interception
 
@@ -237,7 +248,7 @@ Mixins are Fabric-only. They live under `com.thegameratort.mcgatekeeper.mixin` (
 | `MinecraftDedicatedServerMixin` | `MinecraftDedicatedServer` | Redirects the first `isOnlineMode()` call in `setupServer`. When the server is offline and `replaceOfflineModeWarning` is enabled, logs one INFO line and returns `true`, skipping the four vanilla WARN lines. |
 | `ServerConfigurationNetworkHandlerAccessor` | `ServerConfigurationNetworkHandler` | `@Accessor` to read the `profile` field (a `GameProfile`) from the configuration handler. Used by `GateConfigurationTask`. |
 | `ServerLoginNetworkHandlerMixin` | `ServerLoginNetworkHandler` | `@Redirect` suppressing `disconnectDuplicateLogins` during `tickVerify`. Vanilla calls it before auth completes; `AuthService` handles the kick once the auth outcome is known. Paper has no equivalent hook and refuses the duplicate at login instead — see "Authentication flow (Paper)". |
-| `ServerCommonNetworkHandlerMixin` | `ServerCommonNetworkHandler` | `@Inject` on `onCookieResponse` receiving `mcgatekeeper:hello` and `mcgatekeeper:response` during configuration. Targets the common class because that is where the handler is declared, with an `instanceof ServerConfigurationNetworkHandler` guard inside. |
+| `ServerCommonNetworkHandlerMixin` | `ServerCommonNetworkHandler` | `@Inject` on `onCookieResponse` receiving `mcgatekeeper:hello` and `mcgatekeeper:response` during configuration. Targets the common class because that is where the handler is declared, with an `instanceof ServerConfigurationNetworkHandler` guard inside. Cancels on the network thread, then hands the judging to `server.execute` — see "Judging a cookie belongs on the server thread" below. |
 | `ConnectScreenMixin` *(client)* | `ConnectScreen` | `@ModifyArg` on the `render` method: replaces the connection status text with a countdown when `ClientAuthState.isAwaitingAdmin()` is true. |
 | `ClientCommonNetworkHandlerMixin` *(client)* | `ClientCommonNetworkHandler` | The whole client half of the handshake: `onStoreCookie` answers the challenge (via `ClientHandshake`) and the awaiting-admin notice, `onCookieRequest` returns this mod's protocol version and the stashed answer. Both bail out unless the handler is the configuration one — this class is also the play-phase handler's parent — and only the first challenge on a connection is answered. |
 | `ClientCommonNetworkHandlerAccessor` *(client)* | `ClientCommonNetworkHandler` | `@Accessor` to read the `serverInfo` field (a `ServerInfo`). Used to record `ServerInfo.address` as `lastKnownAddress` after each successful authentication. `getCurrentServerEntry()` on `MinecraftClient` cannot be used here because it delegates to the play-phase handler, which is null during the configuration phase. |
@@ -247,6 +258,16 @@ response (`ServerCommonNetworkHandler#onCookieResponse`, `ServerLoginNetworkHand
 and the client's handlers would otherwise file our cookies into the map it carries across
 transfers. All three injections match on the key, `ci.cancel()`, then do their own work — a
 missed cancel shows up as an `Unexpected query response` kick.
+
+**Judging a cookie belongs on the server thread.** Cookie responses are handled on the network
+thread, so `ServerCommonNetworkHandlerMixin` cancels there — that part has to be synchronous —
+and then defers the actual judging with `server.execute`. What follows reaches for state
+vanilla only touches on the server thread: `PlayerManager`, when an authenticated newcomer
+kicks a duplicate, and the configuration task queue when the gate opens. Vanilla guards its own
+configuration packets the same way — see the `NetworkThreadUtils.forceMainThread` calls in
+`ServerConfigurationNetworkHandler#onReady` and `#onSelectKnownPacks`. Disconnecting from the
+network thread additionally closes the channel inline, which is one of the two ways to
+provoke the `handleDisconnection() called twice` warning described above.
 
 **The client answers at most one challenge per connection.** Answering costs an Ed25519
 keypair generation and a `server-keys.json` write for any server public key not seen before,

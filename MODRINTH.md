@@ -16,7 +16,7 @@ No passwords. No shared secrets. Nothing to forget or leak.
 
 ## Requirements
 
-- **Server:** either [Fabric](https://fabricmc.net/) with [Fabric API](https://modrinth.com/mod/fabric-api), or [Paper](https://papermc.io/) 1.21.6+
+- **Server:** either [Fabric](https://fabricmc.net/) with [Fabric API](https://modrinth.com/mod/fabric-api), or [Paper](https://papermc.io/)
 - **Client:** [Fabric](https://fabricmc.net/) with [Fabric API](https://modrinth.com/mod/fabric-api)
 - **Every connecting client** must have the mod installed, whichever server platform you run
 - **Client and server must be on matching versions** — an outdated client is turned away with a message naming the version to install

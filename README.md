@@ -33,7 +33,7 @@ No passwords. No shared secrets. Nothing to forget or leak.
 **Server** — either one:
 
 - [Fabric](https://fabricmc.net/) with [Fabric API](https://modrinth.com/mod/fabric-api), or
-- [Paper](https://papermc.io/) 1.21.6 or newer
+- [Paper](https://papermc.io/)
 
 **Client** — always Fabric:
 
@@ -60,7 +60,7 @@ with a message telling the player which version to install.
 2. Set `online-mode=false` in `server.properties`. McGatekeeper replaces Mojang's online-mode authentication with its own.
 3. Start the server. A `plugins/McGatekeeper/` directory is created automatically with default settings.
 
-Paper builds for 1.21.6 and newer are supported — that is where Paper gained the connection API that lets a plugin hold a player in the configuration phase. Spigot and CraftBukkit cannot do this and are not supported. Folia is not supported either.
+Run the Paper build for the same Minecraft version as the client mod — that is what your players have to be running to connect at all. Holding a player in the configuration phase needs Paper's connection API; Spigot and CraftBukkit have no equivalent and are not supported. Folia is not supported either.
 
 > **Important:** With `online-mode=false` and no McGatekeeper, anyone who knows a player's username can impersonate them. McGatekeeper eliminates that risk — but it means **you must approve every new player** before they can join.
 
@@ -178,7 +178,7 @@ Their new device generates a new key. On first connection it will be held for ad
 Yes. Use `/gate list <player>` to see the labels and fingerprints of each registered key, then `/gate reset <player> <label>` to remove just that one.
 
 **Which server platforms are supported?**
-Fabric and Paper 1.21.6+. Both hold the player in Minecraft's configuration phase, which is
+Fabric and Paper. Both hold the player in Minecraft's configuration phase, which is
 what makes the whole design work; Spigot and CraftBukkit expose no way to do that. Forge and
 NeoForge are not supported.
 
