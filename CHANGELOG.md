@@ -1,5 +1,24 @@
 # Changelog
 
+## 1.1+26.1
+
+A port of 1.1 to Minecraft 26.1 and 26.2 — **one jar covers 26.1, 26.1.1, 26.1.2 and 26.2**,
+on both platforms. No behaviour changes and no protocol change: this is still protocol
+version 2, so nothing about approving players or migrating a server directory differs from
+1.1 on 1.21.11.
+
+### Changed
+
+- **Minecraft 26.1 dropped obfuscation**, so the mod is now built against Mojang's own names
+  with no Yarn mappings and no remapping step. The jar `build` produces is the finished mod —
+  there is no longer a `-dev` jar beside it.
+- **Java 25 is required to build and to run**, up from Java 21, following Minecraft.
+- The Paper plugin builds against Paper's new release artifacts
+  (`26.1.2.build.<n>-stable` instead of `1.21.11-R0.1-SNAPSHOT`) and declares `api-version` in
+  the new scheme. Its source is unchanged: every connection API the gate relies on survived.
+- The client's key-management screen switches screens through `setScreenAndShow`, the one
+  spelling 26.1 and 26.2 share, which is what lets a single jar serve both.
+
 ## 1.1
 
 ### Added

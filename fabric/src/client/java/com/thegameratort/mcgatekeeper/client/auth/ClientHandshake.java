@@ -2,7 +2,7 @@ package com.thegameratort.mcgatekeeper.client.auth;
 
 import com.thegameratort.mcgatekeeper.core.auth.Ed25519Util;
 import com.thegameratort.mcgatekeeper.core.protocol.GateProtocol;
-import net.minecraft.client.network.ServerInfo;
+import net.minecraft.client.multiplayer.ServerData;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -26,7 +26,7 @@ public final class ClientHandshake {
      *         malformed or the server's signature did not check out
      */
     public static byte @Nullable [] answerChallenge(byte[] payload, ClientKeyStore keyStore,
-                                                    @Nullable ServerInfo serverInfo) {
+                                                    @Nullable ServerData serverData) {
         GateProtocol.Challenge challenge = GateProtocol.decodeChallenge(payload);
         if (challenge == null) return null;
 
@@ -39,7 +39,7 @@ public final class ClientHandshake {
         byte[] clientPublicKey = keyStore.getPublicKey(challenge.serverPublicKey());
         byte[] signature = Ed25519Util.sign(message, clientPrivateKey);
 
-        if (serverInfo != null) keyStore.updateAddress(challenge.serverPublicKey(), serverInfo.address);
+        if (serverData != null) keyStore.updateAddress(challenge.serverPublicKey(), serverData.ip);
 
         return GateProtocol.encodeResponse(clientPublicKey, signature);
     }

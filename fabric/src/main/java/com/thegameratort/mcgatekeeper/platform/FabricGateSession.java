@@ -4,12 +4,12 @@ import com.thegameratort.mcgatekeeper.core.platform.GateMessage;
 import com.thegameratort.mcgatekeeper.core.platform.GateSession;
 import com.thegameratort.mcgatekeeper.core.protocol.GateProtocol;
 import com.thegameratort.mcgatekeeper.network.GateConfigurationTask;
-import net.fabricmc.fabric.api.networking.v1.FabricServerConfigurationNetworkHandler;
-import net.minecraft.network.packet.s2c.common.CookieRequestS2CPacket;
-import net.minecraft.network.packet.s2c.common.StoreCookieS2CPacket;
-import net.minecraft.server.network.ServerConfigurationNetworkHandler;
-import net.minecraft.text.Text;
-import net.minecraft.util.Identifier;
+import net.fabricmc.fabric.api.networking.v1.FabricServerConfigurationPacketListenerImpl;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.common.ClientboundStoreCookiePacket;
+import net.minecraft.network.protocol.cookie.ClientboundCookieRequestPacket;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.network.ServerConfigurationPacketListenerImpl;
 
 import java.util.Map;
 import java.util.UUID;
@@ -22,33 +22,33 @@ import java.util.concurrent.atomic.AtomicBoolean;
  */
 public final class FabricGateSession implements GateSession {
 
-    private static final Map<ServerConfigurationNetworkHandler, FabricGateSession> SESSIONS = new ConcurrentHashMap<>();
+    private static final Map<ServerConfigurationPacketListenerImpl, FabricGateSession> SESSIONS = new ConcurrentHashMap<>();
 
-    private final ServerConfigurationNetworkHandler handler;
+    private final ServerConfigurationPacketListenerImpl handler;
     private final UUID uuid;
     private final String username;
     /** Set by whichever of release/disconnect gets there first; a session resolves once. */
     private final AtomicBoolean decided = new AtomicBoolean();
 
-    private FabricGateSession(ServerConfigurationNetworkHandler handler, UUID uuid, String username) {
+    private FabricGateSession(ServerConfigurationPacketListenerImpl handler, UUID uuid, String username) {
         this.handler = handler;
         this.uuid = uuid;
         this.username = username;
     }
 
     /** Creates the session for a handler entering configuration, replacing any stale one. */
-    public static FabricGateSession create(ServerConfigurationNetworkHandler handler, UUID uuid, String username) {
+    public static FabricGateSession create(ServerConfigurationPacketListenerImpl handler, UUID uuid, String username) {
         FabricGateSession session = new FabricGateSession(handler, uuid, username);
         SESSIONS.put(handler, session);
         return session;
     }
 
     /** The live session for a handler, or null once it has been released or dropped. */
-    public static FabricGateSession get(ServerConfigurationNetworkHandler handler) {
+    public static FabricGateSession get(ServerConfigurationPacketListenerImpl handler) {
         return SESSIONS.get(handler);
     }
 
-    public static void forget(ServerConfigurationNetworkHandler handler) {
+    public static void forget(ServerConfigurationPacketListenerImpl handler) {
         SESSIONS.remove(handler);
     }
 
@@ -64,12 +64,12 @@ public final class FabricGateSession implements GateSession {
 
     @Override
     public boolean isConnected() {
-        return handler.isConnectionOpen();
+        return handler.isAcceptingMessages();
     }
 
     @Override
     public void requestClientVersion() {
-        handler.sendPacket(new CookieRequestS2CPacket(cookie(GateProtocol.HELLO_PATH)));
+        handler.send(new ClientboundCookieRequestPacket(cookie(GateProtocol.HELLO_PATH)));
     }
 
     @Override
@@ -77,8 +77,8 @@ public final class FabricGateSession implements GateSession {
         storeCookie(GateProtocol.CHALLENGE_PATH,
             GateProtocol.encodeChallenge(nonce, timeoutSeconds, serverPublicKey, serverSignature));
         // Asked for in the same breath as the challenge, so the exchange costs one round trip.
-        // The answer arrives at ServerCommonNetworkHandlerMixin.
-        handler.sendPacket(new CookieRequestS2CPacket(cookie(GateProtocol.RESPONSE_PATH)));
+        // The answer arrives at ServerCommonPacketListenerImplMixin.
+        handler.send(new ClientboundCookieRequestPacket(cookie(GateProtocol.RESPONSE_PATH)));
     }
 
     @Override
@@ -87,11 +87,11 @@ public final class FabricGateSession implements GateSession {
     }
 
     private void storeCookie(String path, byte[] payload) {
-        handler.sendPacket(new StoreCookieS2CPacket(cookie(path), payload));
+        handler.send(new ClientboundStoreCookiePacket(cookie(path), payload));
     }
 
     private static Identifier cookie(String path) {
-        return Identifier.of(GateProtocol.NAMESPACE, path);
+        return Identifier.fromNamespaceAndPath(GateProtocol.NAMESPACE, path);
     }
 
     @Override
@@ -101,17 +101,17 @@ public final class FabricGateSession implements GateSession {
 
     @Override
     public void disconnect(String reason) {
-        disconnect(Text.literal(reason));
+        disconnect(Component.literal(reason));
     }
 
-    private void disconnect(Text reason) {
+    private void disconnect(Component reason) {
         // Vanilla's disconnect is not idempotent. The first call leaves the channel open long
         // enough for its own `submitAndJoin(connection::handleDisconnection)` to no-op; by the
         // second call netty has closed the channel, so that call performs the real
-        // disconnection handling — and ServerNetworkIo's own unguarded handleDisconnection()
-        // then finds it already done and warns "called twice". A refused connection reaches
-        // here twice easily: a client with no mod answers null to both the hello and the
-        // response cookie, and each answer is refused on its own merits.
+        // disconnection handling — and ServerConnectionListener's own unguarded
+        // handleDisconnection() then finds it already done and warns "called twice". A refused
+        // connection reaches here twice easily: a client with no mod answers null to both the
+        // hello and the response cookie, and each answer is refused on its own merits.
         if (!decided.compareAndSet(false, true)) return;
         // Leave the map entry in place: the configuration DISCONNECT callback still has to
         // find this session to drop it out of PendingAuthManager.
@@ -122,10 +122,10 @@ public final class FabricGateSession implements GateSession {
     public void release() {
         if (!decided.compareAndSet(false, true)) return;
         SESSIONS.remove(handler);
-        ((FabricServerConfigurationNetworkHandler) handler).completeTask(GateConfigurationTask.KEY);
+        ((FabricServerConfigurationPacketListenerImpl) handler).completeTask(GateConfigurationTask.TYPE);
     }
 
-    public static Text text(GateMessage message) {
-        return Text.translatableWithFallback(message.key(), message.fallback());
+    public static Component text(GateMessage message) {
+        return Component.translatableWithFallback(message.key(), message.fallback());
     }
 }

@@ -6,27 +6,25 @@ import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.suggestion.Suggestions;
 import com.mojang.brigadier.suggestion.SuggestionsBuilder;
 import com.thegameratort.mcgatekeeper.core.command.GateAdmin;
-import net.minecraft.command.CommandRegistryAccess;
-import net.minecraft.command.permission.Permission;
-import net.minecraft.command.permission.PermissionLevel;
-import net.minecraft.server.PlayerConfigEntry;
-import net.minecraft.server.command.CommandManager;
-import net.minecraft.server.command.ServerCommandSource;
-import net.minecraft.text.Text;
+import net.minecraft.commands.CommandBuildContext;
+import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.Commands;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.players.NameAndId;
 
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 
-import static net.minecraft.server.command.CommandManager.argument;
-import static net.minecraft.server.command.CommandManager.literal;
+import static net.minecraft.commands.Commands.argument;
+import static net.minecraft.commands.Commands.literal;
 
 public class GateCommand {
 
-    public static void register(CommandDispatcher<ServerCommandSource> dispatcher, CommandRegistryAccess registryAccess, CommandManager.RegistrationEnvironment environment) {
+    public static void register(CommandDispatcher<CommandSourceStack> dispatcher, CommandBuildContext registryAccess, Commands.CommandSelection environment) {
         dispatcher.register(
             literal("gate")
-                .requires(source -> source.getPermissions().hasPermission(new Permission.Level(PermissionLevel.ADMINS)))
+                .requires(Commands.hasPermission(Commands.LEVEL_ADMINS))
                 .then(literal("allow")
                     .then(argument("player", StringArgumentType.word())
                         .suggests(GateCommand::suggestPendingPlayers)
@@ -50,17 +48,17 @@ public class GateCommand {
     // Suggestion providers
     // -------------------------------------------------------------------------
 
-    private static CompletableFuture<Suggestions> suggestPendingPlayers(CommandContext<ServerCommandSource> ctx, SuggestionsBuilder builder) {
+    private static CompletableFuture<Suggestions> suggestPendingPlayers(CommandContext<CommandSourceStack> ctx, SuggestionsBuilder builder) {
         GateAdmin.awaitingAdminNames().forEach(builder::suggest);
         return builder.buildFuture();
     }
 
-    private static CompletableFuture<Suggestions> suggestKnownPlayers(CommandContext<ServerCommandSource> ctx, SuggestionsBuilder builder) {
+    private static CompletableFuture<Suggestions> suggestKnownPlayers(CommandContext<CommandSourceStack> ctx, SuggestionsBuilder builder) {
         GateAdmin.knownPlayerNames().forEach(builder::suggest);
         return builder.buildFuture();
     }
 
-    private static CompletableFuture<Suggestions> suggestKeyLabels(CommandContext<ServerCommandSource> ctx, SuggestionsBuilder builder) {
+    private static CompletableFuture<Suggestions> suggestKeyLabels(CommandContext<CommandSourceStack> ctx, SuggestionsBuilder builder) {
         UUID uuid = lookupUuid(StringArgumentType.getString(ctx, "player"), ctx.getSource());
         if (uuid != null) GateAdmin.keyLabels(uuid).forEach(builder::suggest);
         return builder.buildFuture();
@@ -70,20 +68,20 @@ public class GateCommand {
     // Executors
     // -------------------------------------------------------------------------
 
-    private static int executeAllow(CommandContext<ServerCommandSource> ctx) {
+    private static int executeAllow(CommandContext<CommandSourceStack> ctx) {
         return report(ctx.getSource(), GateAdmin.allow(
             StringArgumentType.getString(ctx, "player"),
             StringArgumentType.getString(ctx, "label")));
     }
 
-    private static int executeResetAll(CommandContext<ServerCommandSource> ctx) {
+    private static int executeResetAll(CommandContext<CommandSourceStack> ctx) {
         String playerName = StringArgumentType.getString(ctx, "player");
         UUID uuid = resolveUuid(playerName, ctx.getSource());
         if (uuid == null) return 0;
         return report(ctx.getSource(), GateAdmin.resetAll(uuid, playerName));
     }
 
-    private static int executeResetLabel(CommandContext<ServerCommandSource> ctx) {
+    private static int executeResetLabel(CommandContext<CommandSourceStack> ctx) {
         String playerName = StringArgumentType.getString(ctx, "player");
         UUID uuid = resolveUuid(playerName, ctx.getSource());
         if (uuid == null) return 0;
@@ -91,7 +89,7 @@ public class GateCommand {
             StringArgumentType.getString(ctx, "label")));
     }
 
-    private static int executeList(CommandContext<ServerCommandSource> ctx) {
+    private static int executeList(CommandContext<CommandSourceStack> ctx) {
         String playerName = StringArgumentType.getString(ctx, "player");
         UUID uuid = resolveUuid(playerName, ctx.getSource());
         if (uuid == null) return 0;
@@ -102,29 +100,29 @@ public class GateCommand {
     // Helpers
     // -------------------------------------------------------------------------
 
-    private static int report(ServerCommandSource source, GateAdmin.Response response) {
+    private static int report(CommandSourceStack source, GateAdmin.Response response) {
         if (!response.ok()) {
-            response.lines().forEach(line -> source.sendError(Text.literal(line)));
+            response.lines().forEach(line -> source.sendFailure(Component.literal(line)));
             return 0;
         }
         for (String line : response.lines()) {
-            source.sendFeedback(() -> Text.literal(line), response.changed());
+            source.sendSuccess(() -> Component.literal(line), response.changed());
         }
         return 1;
     }
 
     /** Resolves a UUID for reset and list, reporting to the source when the name is unknown. */
-    private static UUID resolveUuid(String playerName, ServerCommandSource source) {
+    private static UUID resolveUuid(String playerName, CommandSourceStack source) {
         UUID uuid = lookupUuid(playerName, source);
-        if (uuid == null) source.sendError(Text.literal("Could not find player: " + playerName));
+        if (uuid == null) source.sendFailure(Component.literal("Could not find player: " + playerName));
         return uuid;
     }
 
-    private static UUID lookupUuid(String playerName, ServerCommandSource source) {
-        var online = source.getServer().getPlayerManager().getPlayer(playerName);
-        if (online != null) return online.getUuid();
+    private static UUID lookupUuid(String playerName, CommandSourceStack source) {
+        var online = source.getServer().getPlayerList().getPlayerByName(playerName);
+        if (online != null) return online.getUUID();
 
-        Optional<PlayerConfigEntry> profile = source.getServer().getApiServices().nameToIdCache().findByName(playerName);
-        return profile.map(PlayerConfigEntry::id).orElse(null);
+        Optional<NameAndId> profile = source.getServer().services().nameToIdCache().get(playerName);
+        return profile.map(NameAndId::id).orElse(null);
     }
 }

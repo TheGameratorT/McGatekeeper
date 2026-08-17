@@ -2,10 +2,10 @@
   "required": true,
   "minVersion": "0.8",
   "package": "com.thegameratort.mcgatekeeper.mixin.client",
-  "compatibilityLevel": "JAVA_21",
+  "compatibilityLevel": "JAVA_25",
   "client": [
-    "ClientCommonNetworkHandlerAccessor",
-    "ClientCommonNetworkHandlerMixin",
+    "ClientCommonPacketListenerImplAccessor",
+    "ClientCommonPacketListenerImplMixin",
     "ConnectScreenMixin"
   ],
   "injectors": {

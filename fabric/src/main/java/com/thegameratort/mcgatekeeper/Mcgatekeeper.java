@@ -10,7 +10,7 @@ import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
-import net.fabricmc.fabric.api.networking.v1.FabricServerConfigurationNetworkHandler;
+import net.fabricmc.fabric.api.networking.v1.FabricServerConfigurationPacketListenerImpl;
 import net.fabricmc.fabric.api.networking.v1.ServerConfigurationConnectionEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.fabricmc.loader.api.FabricLoader;
@@ -30,8 +30,8 @@ public class Mcgatekeeper implements ModInitializer {
         // has the mod is settled inside the handshake itself — it is asked for its protocol
         // version alongside the challenge — so there is nothing to check here.
         ServerConfigurationConnectionEvents.CONFIGURE.register((handler, server) -> {
-            if (!server.isDedicated()) return;
-            ((FabricServerConfigurationNetworkHandler) handler).addTask(new GateConfigurationTask(handler));
+            if (!server.isDedicatedServer()) return;
+            ((FabricServerConfigurationPacketListenerImpl) handler).addTask(new GateConfigurationTask(handler));
         });
 
         // Clean up if the player disconnects during configuration
@@ -44,11 +44,11 @@ public class Mcgatekeeper implements ModInitializer {
         });
 
         // Clear the in-transition marker once the authenticated player actually reaches play.
-        // From this point on, PlayerManager#getPlayer takes over as the UUID-occupied check.
+        // From this point on, PlayerList#getPlayer takes over as the UUID-occupied check.
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) ->
-            PendingAuthManager.clearInTransition(handler.player.getUuid()));
+            PendingAuthManager.clearInTransition(handler.player.getUUID()));
 
-        // Signed responses arrive as cookies, handled by ServerCommonNetworkHandlerMixin.
+        // Signed responses arrive as cookies, handled by ServerCommonPacketListenerImplMixin.
 
         // Register /gate commands
         CommandRegistrationCallback.EVENT.register(GateCommand::register);

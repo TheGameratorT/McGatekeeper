@@ -5,7 +5,7 @@
 //
 // Both platform jars embed :core, so each artifact is self-contained.
 
-def targetJavaVersion = 21
+def targetJavaVersion = 25
 
 subprojects {
     apply plugin: 'java'

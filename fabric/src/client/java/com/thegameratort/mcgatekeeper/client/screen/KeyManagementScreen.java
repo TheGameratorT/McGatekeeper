@@ -4,11 +4,11 @@ import com.thegameratort.mcgatekeeper.core.auth.Ed25519Util;
 import com.thegameratort.mcgatekeeper.client.McgatekeeperClient;
 import com.thegameratort.mcgatekeeper.client.auth.ClientKeyStore;
 import net.fabricmc.loader.api.FabricLoader;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.screen.ConfirmScreen;
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.gui.widget.ButtonWidget;
-import net.minecraft.text.Text;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.screens.ConfirmScreen;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.network.chat.Component;
 import org.lwjgl.util.tinyfd.TinyFileDialogs;
 
 import java.io.IOException;
@@ -24,44 +24,44 @@ public class KeyManagementScreen extends Screen {
 
     private ServerKeyListWidget keyList;
 
-    private Text statusMsg = Text.empty();
+    private Component statusMsg = Component.empty();
     private int statusColor = 0xFFAAAAAA;
 
     public KeyManagementScreen(Screen parent) {
-        super(Text.translatable("screen.mcgatekeeper.title"));
+        super(Component.translatable("screen.mcgatekeeper.title"));
         this.parent = parent;
     }
 
     @Override
     protected void init() {
         int listHeight = Math.max(ITEM_H, this.height - LIST_TOP - BOTTOM_H);
-        keyList = new ServerKeyListWidget(this.client, 0, LIST_TOP, this.width, listHeight, ITEM_H);
+        keyList = new ServerKeyListWidget(this.minecraft, 0, LIST_TOP, this.width, listHeight, ITEM_H);
         refreshList();
-        addDrawableChild(keyList);
+        addRenderableWidget(keyList);
 
         int sTop = this.height - BOTTOM_H;
         int totalW = 100 + 4 + 100 + 4 + 100;
         int bX = (this.width - totalW) / 2;
 
-        addDrawableChild(ButtonWidget.builder(
-                Text.translatable("screen.mcgatekeeper.export"),
+        addRenderableWidget(Button.builder(
+                Component.translatable("screen.mcgatekeeper.export"),
                 btn -> openExportDialog()
-        ).dimensions(bX, sTop + 35, 100, 20).build());
+        ).bounds(bX, sTop + 35, 100, 20).build());
 
-        addDrawableChild(ButtonWidget.builder(
-                Text.translatable("screen.mcgatekeeper.import"),
+        addRenderableWidget(Button.builder(
+                Component.translatable("screen.mcgatekeeper.import"),
                 btn -> openImportDialog()
-        ).dimensions(bX + 104, sTop + 35, 100, 20).build());
+        ).bounds(bX + 104, sTop + 35, 100, 20).build());
 
-        addDrawableChild(ButtonWidget.builder(
-                Text.translatable("screen.mcgatekeeper.clear_all"),
+        addRenderableWidget(Button.builder(
+                Component.translatable("screen.mcgatekeeper.clear_all"),
                 btn -> confirmClear()
-        ).dimensions(bX + 208, sTop + 35, 100, 20).build());
+        ).bounds(bX + 208, sTop + 35, 100, 20).build());
 
-        addDrawableChild(ButtonWidget.builder(
-                Text.translatable("gui.done"),
-                btn -> close()
-        ).dimensions(this.width / 2 - 100, sTop + 60, 200, 20).build());
+        addRenderableWidget(Button.builder(
+                Component.translatable("gui.done"),
+                btn -> onClose()
+        ).bounds(this.width / 2 - 100, sTop + 60, 200, 20).build());
     }
 
     private void refreshList() {
@@ -78,20 +78,26 @@ public class KeyManagementScreen extends Screen {
         );
     }
 
+    /**
+     * Screen switching goes through {@code setScreenAndShow} rather than the plain setter
+     * because that is the one spelling both supported Minecraft versions share: 26.1 has
+     * {@code Minecraft.setScreen}, 26.2 moved it to {@code Gui.setScreen}, and both have this.
+     * It costs one forced frame, which is nothing on a settings screen, and it is the only
+     * thing standing between this mod and two separate builds. Do not "simplify" it.
+     */
     private void confirmDelete(ClientKeyStore.KeyEntry entry) {
-        assert client != null;
         String display = entry.lastKnownAddress() != null
                 ? entry.lastKnownAddress()
                 : Ed25519Util.fingerprint(entry.serverKeyB64());
-        client.setScreen(new ConfirmScreen(
+        minecraft.setScreenAndShow(new ConfirmScreen(
                 confirmed -> {
                     if (confirmed) {
                         McgatekeeperClient.KEY_STORE.removeEntry(entry.serverKeyB64());
                     }
-                    client.setScreen(this);
+                    minecraft.setScreenAndShow(this);
                 },
-                Text.translatable("screen.mcgatekeeper.delete_confirm_title"),
-                Text.translatable("screen.mcgatekeeper.delete_confirm_body", display)
+                Component.translatable("screen.mcgatekeeper.delete_confirm_title"),
+                Component.translatable("screen.mcgatekeeper.delete_confirm_body", display)
         ));
     }
 
@@ -101,7 +107,6 @@ public class KeyManagementScreen extends Screen {
 
     private void openExportDialog() {
         String def = defaultFilePath();
-        assert client != null;
         Thread t = new Thread(() -> {
             String chosen = TinyFileDialogs.tinyfd_saveFileDialog(
                     "Export McGatekeeper Keys", def, null, null);
@@ -109,14 +114,14 @@ public class KeyManagementScreen extends Screen {
             Path path = Path.of(chosen);
             try {
                 int count = McgatekeeperClient.KEY_STORE.exportTo(path);
-                client.execute(() -> {
-                    statusMsg = Text.translatable("screen.mcgatekeeper.status.exported",
+                minecraft.execute(() -> {
+                    statusMsg = Component.translatable("screen.mcgatekeeper.status.exported",
                             count, path.getFileName().toString());
                     statusColor = 0xFF55FF55;
                 });
             } catch (IOException e) {
-                client.execute(() -> {
-                    statusMsg = Text.translatable("screen.mcgatekeeper.status.error", e.getMessage());
+                minecraft.execute(() -> {
+                    statusMsg = Component.translatable("screen.mcgatekeeper.status.error", e.getMessage());
                     statusColor = 0xFFFF5555;
                 });
             }
@@ -127,7 +132,6 @@ public class KeyManagementScreen extends Screen {
 
     private void openImportDialog() {
         String def = defaultFilePath();
-        assert client != null;
         Thread t = new Thread(() -> {
             String chosen = TinyFileDialogs.tinyfd_openFileDialog(
                     "Import McGatekeeper Keys", def, null, null, false);
@@ -135,15 +139,15 @@ public class KeyManagementScreen extends Screen {
             Path path = Path.of(chosen);
             try {
                 int[] result = McgatekeeperClient.KEY_STORE.importFrom(path);
-                client.execute(() -> {
-                    statusMsg = Text.translatable("screen.mcgatekeeper.status.imported",
+                minecraft.execute(() -> {
+                    statusMsg = Component.translatable("screen.mcgatekeeper.status.imported",
                             result[0], result[1]);
                     statusColor = result[0] > 0 ? 0xFF55FF55 : 0xFFAAAAAA;
                     refreshList();
                 });
             } catch (IOException e) {
-                client.execute(() -> {
-                    statusMsg = Text.translatable("screen.mcgatekeeper.status.error", e.getMessage());
+                minecraft.execute(() -> {
+                    statusMsg = Component.translatable("screen.mcgatekeeper.status.error", e.getMessage());
                     statusColor = 0xFFFF5555;
                 });
             }
@@ -153,43 +157,41 @@ public class KeyManagementScreen extends Screen {
     }
 
     private void confirmClear() {
-        assert client != null;
-        client.setScreen(new ConfirmScreen(
+        minecraft.setScreenAndShow(new ConfirmScreen(
                 confirmed -> {
                     if (confirmed) {
                         McgatekeeperClient.KEY_STORE.getEntries()
                                 .forEach(e -> McgatekeeperClient.KEY_STORE.removeEntry(e.serverKeyB64()));
-                        statusMsg = Text.translatable("screen.mcgatekeeper.status.cleared");
+                        statusMsg = Component.translatable("screen.mcgatekeeper.status.cleared");
                         statusColor = 0xFFAAAAAA;
                     }
-                    client.setScreen(this);
+                    minecraft.setScreenAndShow(this);
                 },
-                Text.translatable("screen.mcgatekeeper.clear_confirm_title"),
-                Text.translatable("screen.mcgatekeeper.clear_confirm_body")
+                Component.translatable("screen.mcgatekeeper.clear_confirm_title"),
+                Component.translatable("screen.mcgatekeeper.clear_confirm_body")
         ));
     }
 
     @Override
-    public void render(DrawContext context, int mouseX, int mouseY, float delta) {
-        super.render(context, mouseX, mouseY, delta);
+    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
+        super.extractRenderState(graphics, mouseX, mouseY, a);
 
-        context.drawCenteredTextWithShadow(this.textRenderer, this.title, this.width / 2, 12, 0xFFFFFFFF);
-        context.drawTextWithShadow(this.textRenderer,
-                Text.translatable("screen.mcgatekeeper.server_keys"), 20, 28, 0xFFAAAAAA);
+        graphics.centeredText(this.font, this.title, this.width / 2, 12, 0xFFFFFFFF);
+        graphics.text(this.font,
+                Component.translatable("screen.mcgatekeeper.server_keys"), 20, 28, 0xFFAAAAAA);
 
         int sTop = this.height - BOTTOM_H;
-        context.drawCenteredTextWithShadow(this.textRenderer,
-                Text.translatable("screen.mcgatekeeper.warning"), this.width / 2, sTop + 7, 0xFFFFAA00);
+        graphics.centeredText(this.font,
+                Component.translatable("screen.mcgatekeeper.warning"), this.width / 2, sTop + 7, 0xFFFFAA00);
 
         if (!statusMsg.getString().isEmpty()) {
-            context.drawCenteredTextWithShadow(this.textRenderer, statusMsg,
+            graphics.centeredText(this.font, statusMsg,
                     this.width / 2, sTop + 21, statusColor);
         }
     }
 
     @Override
-    public void close() {
-        assert client != null;
-        client.setScreen(parent);
+    public void onClose() {
+        minecraft.setScreenAndShow(parent);
     }
 }

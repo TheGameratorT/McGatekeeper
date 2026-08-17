@@ -9,11 +9,11 @@ public record FabricGatePlatform(MinecraftServer server) implements GatePlatform
 
     @Override
     public boolean isPlayerInPlay(UUID uuid) {
-        return server.getPlayerManager().getPlayer(uuid) != null;
+        return server.getPlayerList().getPlayer(uuid) != null;
     }
 
     @Override
     public void disconnectDuplicateLogins(UUID uuid) {
-        server.getPlayerManager().disconnectDuplicateLogins(uuid);
+        server.getPlayerList().disconnectAllPlayersWithProfile(uuid);
     }
 }

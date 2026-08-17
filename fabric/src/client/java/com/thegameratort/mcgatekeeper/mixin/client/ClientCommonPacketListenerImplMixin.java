@@ -4,15 +4,15 @@ import com.thegameratort.mcgatekeeper.client.McgatekeeperClient;
 import com.thegameratort.mcgatekeeper.client.auth.ClientAuthState;
 import com.thegameratort.mcgatekeeper.client.auth.ClientHandshake;
 import com.thegameratort.mcgatekeeper.core.protocol.GateProtocol;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.network.ClientCommonNetworkHandler;
-import net.minecraft.client.network.ClientConfigurationNetworkHandler;
-import net.minecraft.network.ClientConnection;
-import net.minecraft.network.packet.c2s.common.CookieResponseC2SPacket;
-import net.minecraft.network.packet.s2c.common.CookieRequestS2CPacket;
-import net.minecraft.network.packet.s2c.common.StoreCookieS2CPacket;
-import net.minecraft.text.Text;
-import net.minecraft.util.Identifier;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientCommonPacketListenerImpl;
+import net.minecraft.client.multiplayer.ClientConfigurationPacketListenerImpl;
+import net.minecraft.network.Connection;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.common.ClientboundStoreCookiePacket;
+import net.minecraft.network.protocol.cookie.ClientboundCookieRequestPacket;
+import net.minecraft.network.protocol.cookie.ServerboundCookieResponsePacket;
+import net.minecraft.resources.Identifier;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -27,20 +27,21 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  * <p>Both injections cancel before vanilla runs, which does two things: our cookies never
  * enter the client's cookie map (it is carried across server transfers, and a stored signature
  * should not be handed to whoever asks next), and the packet is handled once, here on the
- * network thread, rather than being bounced to the main thread by {@code forceMainThread}.
- * That is the same thread the old channel-based handler ran on.
+ * network thread, rather than being bounced to the main thread by
+ * {@code ensureRunningOnSameThread}. That is the same thread the old channel-based handler ran
+ * on.
  *
  * <p>Both are also limited to the configuration phase and to one challenge per connection —
  * see {@link #gate_isConfiguring()} and {@link ClientAuthState#hasAnsweredChallenge()}.
  */
-@Mixin(ClientCommonNetworkHandler.class)
-public abstract class ClientCommonNetworkHandlerMixin {
+@Mixin(ClientCommonPacketListenerImpl.class)
+public abstract class ClientCommonPacketListenerImplMixin {
 
-    @Shadow @Final protected ClientConnection connection;
-    @Shadow @Final protected MinecraftClient client;
+    @Shadow @Final protected Connection connection;
+    @Shadow @Final protected Minecraft minecraft;
 
-    @Inject(method = "onStoreCookie", at = @At("HEAD"), cancellable = true)
-    private void gate_onStoreCookie(StoreCookieS2CPacket packet, CallbackInfo ci) {
+    @Inject(method = "handleStoreCookie", at = @At("HEAD"), cancellable = true)
+    private void gate_onStoreCookie(ClientboundStoreCookiePacket packet, CallbackInfo ci) {
         if (!gate_isConfiguring()) return;
         Identifier key = packet.key();
 
@@ -52,10 +53,10 @@ public abstract class ClientCommonNetworkHandlerMixin {
             byte[] response = ClientHandshake.answerChallenge(
                 packet.payload(),
                 McgatekeeperClient.KEY_STORE,
-                ((ClientCommonNetworkHandlerAccessor) this).mcgatekeeper_getServerInfo());
+                ((ClientCommonPacketListenerImplAccessor) this).mcgatekeeper_getServerData());
 
             if (response == null) {
-                this.client.execute(() -> this.client.disconnect(Text.literal("Server signature invalid.")));
+                this.minecraft.execute(() -> this.connection.disconnect(Component.literal("Server signature invalid.")));
                 return;
             }
             ClientAuthState.setPendingResponse(response);
@@ -63,25 +64,25 @@ public abstract class ClientCommonNetworkHandlerMixin {
             ci.cancel();
             int timeoutSeconds = GateProtocol.decodeAwaitingAdmin(packet.payload());
             if (timeoutSeconds >= 0) {
-                this.client.execute(() -> ClientAuthState.setAwaitingAdmin(timeoutSeconds));
+                this.minecraft.execute(() -> ClientAuthState.setAwaitingAdmin(timeoutSeconds));
             }
         }
     }
 
-    @Inject(method = "onCookieRequest", at = @At("HEAD"), cancellable = true)
-    private void gate_onCookieRequest(CookieRequestS2CPacket packet, CallbackInfo ci) {
+    @Inject(method = "handleRequestCookie", at = @At("HEAD"), cancellable = true)
+    private void gate_onCookieRequest(ClientboundCookieRequestPacket packet, CallbackInfo ci) {
         if (!gate_isConfiguring()) return;
         Identifier key = packet.key();
 
         if (key.equals(gate_cookie(GateProtocol.HELLO_PATH))) {
             ci.cancel();
-            this.connection.send(new CookieResponseC2SPacket(key, GateProtocol.encodeHello()));
+            this.connection.send(new ServerboundCookieResponsePacket(key, GateProtocol.encodeHello()));
         } else if (key.equals(gate_cookie(GateProtocol.RESPONSE_PATH))) {
             ci.cancel();
             // A null payload when nothing is pending: the server treats that as a failed
             // handshake and turns the connection away, which is the right outcome for a
             // request we cannot answer.
-            this.connection.send(new CookieResponseC2SPacket(key, ClientAuthState.takePendingResponse()));
+            this.connection.send(new ServerboundCookieResponsePacket(key, ClientAuthState.takePendingResponse()));
         }
     }
 
@@ -93,10 +94,10 @@ public abstract class ClientCommonNetworkHandlerMixin {
      * during configuration, which is the phase it must ask in to gate anyone anyway.
      */
     private boolean gate_isConfiguring() {
-        return (Object) this instanceof ClientConfigurationNetworkHandler;
+        return (Object) this instanceof ClientConfigurationPacketListenerImpl;
     }
 
     private static Identifier gate_cookie(String path) {
-        return Identifier.of(GateProtocol.NAMESPACE, path);
+        return Identifier.fromNamespaceAndPath(GateProtocol.NAMESPACE, path);
     }
 }

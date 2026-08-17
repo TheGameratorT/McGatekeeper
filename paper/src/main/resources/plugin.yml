@@ -1,7 +1,7 @@
 name: McGatekeeper
 version: '${version}'
 main: com.thegameratort.mcgatekeeper.paper.McGatekeeperPlugin
-api-version: '1.21.11'
+api-version: '26.1'
 authors: [TheGameratorT]
 description: >-
   Replaces username/password login with cryptographic key authentication. Every player holds

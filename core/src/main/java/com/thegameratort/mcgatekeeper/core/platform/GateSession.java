@@ -6,7 +6,7 @@ import java.util.UUID;
  * One connection being held at the gate, as seen by the shared code.
  *
  * <p>Implementations wrap whatever the platform uses to represent a player stuck in the
- * configuration phase — a {@code ServerConfigurationNetworkHandler} on Fabric, a
+ * configuration phase — a {@code ServerConfigurationPacketListenerImpl} on Fabric, a
  * {@code PlayerConfigurationConnection} on Paper. Sessions are used as map keys, so
  * implementations must keep identity semantics (one instance per connection, no
  * {@code equals}/{@code hashCode} overrides).
